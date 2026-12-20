@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10243a">
+<title>BOAT AI 24</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#172333;background:#f3f6fa}
+*{box-sizing:border-box}body{margin:0}header{background:#10243a;color:white;padding:22px 18px}
+h1{font-size:24px;margin:0 0 5px}header p{margin:0;color:#cbd7e4;font-size:13px}
+main{max-width:760px;margin:auto;padding:16px}.card{background:white;border-radius:14px;padding:16px;margin:0 0 14px;box-shadow:0 2px 10px #152a4010}
+h2{font-size:17px;margin:0 0 12px}.note{font-size:12px;color:#687789;line-height:1.6}
+label{display:block;font-size:13px;font-weight:650;margin:12px 0 5px}
+select,input{width:100%;padding:12px;border:1px solid #ccd5df;border-radius:9px;background:white;font-size:16px;color:#172333}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.boat{border:1px solid #dce3eb;border-radius:10px;padding:10px;margin:8px 0}
+.boathead{font-weight:700;margin-bottom:5px}.boathead span{display:inline-block;width:24px;height:24px;border-radius:6px;text-align:center;line-height:24px;color:white;margin-right:6px}
+button{border:0;border-radius:10px;background:#1769aa;color:white;font-weight:700;padding:14px 16px;font-size:16px;width:100%;margin-top:12px}
+button.secondary{background:#e8eef5;color:#18334d}.results{display:none}.result{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #edf0f4;font-variant-numeric:tabular-nums}
+.small{font-size:12px;color:#687789}.warning{background:#fff7e8;border:1px solid #f2d49a;border-radius:10px;padding:12px;font-size:12px;line-height:1.6}
+footer{text-align:center;padding:20px;color:#778596;font-size:11px}
+</style>
+</head>
+<body>
+<header><h1>BOAT AI 24</h1><p>24場対応・3連単シミュレーター（無料試作版）</p></header>
+<main>
+<section class="card">
+<h2>① レースを選択</h2>
+<label for="venue">競艇場</label><select id="venue"></select>
+<div class="grid">
+<div><label for="race">レース番号</label><select id="race"></select></div>
+<div><label for="date">開催日</label><input id="date" type="date"></div>
+</div>
+</section>
+<section class="card">
+<h2>② 6艇の評価を入力</h2>
+<p class="note">各項目を0〜100で入力してください。数値が高いほど評価が高い設定です。選手・モーター・展示の情報は手入力です。</p>
+<div id="boats"></div>
+</section>
+<section class="card">
+<h2>③ 予想を計算</h2>
+<label for="points">表示する買い目候補数</label>
+<select id="points"><option>5</option><option selected>10</option><option>20</option></select>
+<button id="analyze">3連単を分析する</button>
+<div class="results" id="results">
+<h2 style="margin-top:18px">AI計算ランキング</h2>
+<p class="note">これは入力値を使った簡易スコア計算です。実データで学習したAI予測確率ではありません。</p>
+<div id="ranking"></div>
+<button class="secondary" id="save">この予想を端末に保存</button>
+</div>
+</section>
+<section class="card">
+<h2>保存した予想</h2>
+<div id="saved" class="small">まだ保存データはありません。</div>
+<button class="secondary" id="clear">保存データを削除</button>
+</section>
+<div class="warning">重要：この試作版は公式データや最新オッズを自動取得しません。表示確率は実際の的中確率ではなく、収益を保証しません。実際の舟券購入には使わず、まず仮想予想の検証に利用してください。</div>
+</main><footer>BOAT AI 24 / Prototype</footer>
+<script>
+(function(){
+const venues=["桐生","戸田","江戸川","平和島","多摩川","浜名湖","蒲郡","常滑","津","三国","びわこ","住之江","尼崎","鳴門","丸亀","児島","宮島","徳山","下関","若松","芦屋","福岡","唐津","大村"];
+const colors=["#f5f5f5","#222","#d83b35","#2876c7","#e2bd22","#26945b"];
+const venue=document.getElementById("venue"),race=document.getElementById("race"),boats=document.getElementById("boats");
+venues.forEach((v,i)=>{let o=document.createElement("option");o.value=v;o.textContent=(i+1)+". "+v;venue.append(o)});
+for(let i=1;i<=12;i++){let o=document.createElement("option");o.value=i;o.textContent=i+"R";race.append(o)}
+document.getElementById("date").value=new Date().toISOString().slice(0,10);
+for(let i=1;i<=6;i++){let d=document.createElement("div");d.className="boat";d.innerHTML='<div class="boathead"><span style="background:'+colors[i-1]+';color:'+(i===1||i===5?'#222':'white')+'">'+i+'</span>号艇</div><div class="grid"><div><label>選手評価 (0〜100)</label><input type="number" min="0" max="100" value="'+(70-i*2)+'" id="r'+i+'"></div><div><label>モーター評価</label><input type="number" min="0" max="100" value="60" id="m'+i+'"></div><div><label>展示評価</label><input type="number" min="0" max="100" value="60" id="e'+i+'"></div></div>';boats.append(d)}
+let current=[];
+function permutations(a){if(!a.length)return [[]];let out=[];a.forEach((x,i)=>permutations(a.filter((_,j)=>i!==j)).forEach(p=>out.push([x,...p])));return out}
+document.getElementById("analyze").addEventListener("click",()=>{
+let scores=[];for(let i=1;i<=6;i++){let vals=["r","m","e"].map(k=>Number(document.getElementById(k+i).value));if(vals.some(v=>!Number.isFinite(v)||v<0||v>100)){alert("評価は0〜100で入力してください");return}scores.push(vals[0]*.45+vals[1]*.25+vals[2]*.30)}
+let combos=permutations([1,2,3,4,5,6]).map(p=>({p,s:scores[p[0]-1]*.55+scores[p[1]-1]*.30+scores[p[2]-1]*.15}));
+let max=Math.max(...combos.map(x=>x.s));let denom=combos.reduce((a,x)=>a+Math.exp((x.s-max)/12),0);
+combos.forEach(x=>x.prob=Math.exp((x.s-max)/12)/denom*100);combos.sort((a,b)=>b.prob-a.prob);
+current=combos.slice(0,Number(document.getElementById("points").value));
+document.getElementById("ranking").innerHTML=current.map((x,i)=>'<div class="result"><span><b>'+(i+1)+'. '+x.p.join("-")+'</b></span><span>'+x.prob.toFixed(2)+'%</span></div>').join("");
+document.getElementById("results").style.display="block";
+});
+function load(){let a=JSON.parse(localStorage.getItem("boatAi24")||"[]");document.getElementById("saved").innerHTML=a.length?a.map((x,i)=>'<div class="result"><span>'+x.date+' '+x.venue+' '+x.race+'R</span><b>'+x.picks+'</b></div>').join(""):"まだ保存データはありません。"}
+document.getElementById("save").addEventListener("click",()=>{if(!current.length)return;let a=JSON.parse(localStorage.getItem("boatAi24")||"[]");a.unshift({date:document.getElementById("date").value,venue:venue.value,race:race.value,picks:current.map(x=>x.p.join("-")).join(", ")});localStorage.setItem("boatAi24",JSON.stringify(a));load();alert("この端末に保存しました")});
+document.getElementById("clear").addEventListener("click",()=>{if(confirm("保存データをすべて削除しますか？")){localStorage.removeItem("boatAi24");load()}});
+load();
+})();
+</script>
+</body></html>
